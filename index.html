@@ -1,257 +1,606 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Bot collection browser</title>
-<meta name="claude:search" content="A browser for what a personal Discord bot has collected: used phone listings with prices and seller notes, job postings, and IT companies with contact details. Switch between three tabs, search by text, filter by model or status, and sort by price. A compact list layout with summary figures per phone model.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: a ledger. One narrow column of dense rows, the price or status
-   hanging on the right edge, a summary strip above each list. */
-:root {
-  --paper: #f3f5f4;
-  --surface: #ffffff;
-  --ink: #17211f;
-  --muted: #5d6b68;
-  --line: #d9dfdd;
-  --accent: #0f6b5c;
-  --accent-soft: #dcefeb;
-  --good: #1f7a45;   --good-bg: #e0f2e6;
-  --warn: #8a5a00;   --warn-bg: #fbedcf;
-  --bad: #a3271f;    --bad-bg: #fbe1de;
-  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --paper: #101615; --surface: #18201f; --ink: #e6ecea; --muted: #94a3a0; --line: #2b3634;
-    --accent: #5cc7b2; --accent-soft: #1b3531;
-    --good: #7fd49c; --good-bg: #173524; --warn: #e9bd62; --warn-bg: #3a2d10; --bad: #f09088; --bad-bg: #3d1a17;
+  /* Same look as the Phone Finder dashboard: photo cards with a verdict stripe,
+     stat tiles, verdict tabs, a price-trend chart and a price-drop table. */
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #16181d; --muted: #646b78; --line: #e3e6eb;
+    --accent: #2457d6; --chip: #eef1f5; --switch: #0284c7; --soft: #f8fafc;
+    --good: #1f8a4c; --good-bg: #e3f5ea;
+    --ok: #4c8a1f; --ok-bg: #edf6e3;
+    --desc: #2464b8; --desc-bg: #e4eefa;
+    --caution: #9a6a00; --caution-bg: #fdf3d8;
+    --risk: #b42318; --risk-bg: #fde7e5;
+    --drop: #15803d; --drop-bg: #dcfce7; --rise: #b91c1c; --rise-bg: #fee2e2;
+    --m-s24: #0284c7; --m-s25: #7c3aed; --m-ip15: #475569; --m-vivo: #d97706; --m-mi: #ea580c;
+    --c-s24-bg: #e0f2fe; --c-s24: #0369a1; --c-s25-bg: #ede9fe; --c-s25: #6d28d9;
+    --c-vivo-bg: #fef3c7; --c-vivo: #b45309; --c-ip15-bg: #f1f5f9; --c-ip15: #334155;
+    --c-mi-bg: #ffedd5; --c-mi: #c2410c; --c-hb-bg: #e9f7ef; --c-hb: #17733f;
   }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: #101615; --surface: #18201f; --ink: #e6ecea; --muted: #94a3a0; --line: #2b3634;
-  --accent: #5cc7b2; --accent-soft: #1b3531;
-  --good: #7fd49c; --good-bg: #173524; --warn: #e9bd62; --warn-bg: #3a2d10; --bad: #f09088; --bad-bg: #3d1a17;
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
-.wrap { max-width: 880px; margin: 0 auto; padding: 28px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
-h1 { font: 700 26px/1.15 var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
-.stamp { color: var(--muted); font-size: 13px; }
-nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
-nav a { padding: 9px 14px; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-nav a:hover { color: var(--ink); }
-nav a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
-nav .n { font-variant-numeric: tabular-nums; font-size: 12px; margin-left: 5px; padding: 1px 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
-.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-input[type="search"], select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
-input[type="search"] { flex: 1 1 220px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.tile { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
-.tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.tile b { font: 600 14px var(--display); }
-.tile .big { font: 700 19px var(--display); font-variant-numeric: tabular-nums; }
-.tile small { color: var(--muted); font-variant-numeric: tabular-nums; }
-.count { color: var(--muted); font-size: 13px; }
-ul.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-ul.rows > li { display: flex; gap: 14px; justify-content: space-between; align-items: flex-start; padding: 12px 14px; border-top: 1px solid var(--line); }
-ul.rows > li:first-child { border-top: 0; }
-.main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.main a.t { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
-.main a.t:hover { color: var(--accent); text-decoration: underline; }
-.main .t { font-weight: 600; overflow-wrap: anywhere; }
-.meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.meta a { color: var(--accent); }
-.about { font-size: 13px; color: var(--muted); max-width: 65ch; }
-.side { flex: none; text-align: right; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
-.price { font: 700 17px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pill { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: var(--accent-soft); color: var(--accent); }
-.pill.good { background: var(--good-bg); color: var(--good); }
-.pill.warn { background: var(--warn-bg); color: var(--warn); }
-.pill.bad { background: var(--bad-bg); color: var(--bad); }
-.empty { padding: 28px 14px; color: var(--muted); text-align: center; }
-footer { color: var(--muted); font-size: 13px; max-width: 65ch; }
-@media (max-width: 520px) {
-  ul.rows > li { flex-direction: column; gap: 6px; }
-  .side { flex-direction: row; align-items: center; text-align: left; gap: 10px; }
-}
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0f1115; --panel: #171a20; --ink: #e8eaee; --muted: #9aa1ad; --line: #2a2f38;
+      --accent: #7aa2ff; --chip: #222731; --switch: #0284c7; --soft: #12151b;
+      --good: #5cd18d; --good-bg: #16301f; --ok: #9bd15c; --ok-bg: #223018;
+      --desc: #7ab0ff; --desc-bg: #172538; --caution: #f0c040; --caution-bg: #33290f;
+      --risk: #ff7b70; --risk-bg: #3a1714;
+      --drop: #5cd18d; --drop-bg: #16301f; --rise: #ff7b70; --rise-bg: #3a1714;
+      --m-s24: #38bdf8; --m-s25: #a78bfa; --m-ip15: #cbd5e1; --m-vivo: #fbbf24; --m-mi: #fb923c;
+      --c-s24-bg: #082f49; --c-s24: #7dd3fc; --c-s25-bg: #2e1065; --c-s25: #c4b5fd;
+      --c-vivo-bg: #451a03; --c-vivo: #fcd34d; --c-ip15-bg: #1e293b; --c-ip15: #cbd5e1;
+      --c-mi-bg: #431407; --c-mi: #fdba74; --c-hb-bg: #14301f; --c-hb: #7fd8a3;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1115; --panel: #171a20; --ink: #e8eaee; --muted: #9aa1ad; --line: #2a2f38;
+    --accent: #7aa2ff; --chip: #222731; --switch: #0284c7; --soft: #12151b;
+    --good: #5cd18d; --good-bg: #16301f; --ok: #9bd15c; --ok-bg: #223018;
+    --desc: #7ab0ff; --desc-bg: #172538; --caution: #f0c040; --caution-bg: #33290f;
+    --risk: #ff7b70; --risk-bg: #3a1714;
+    --drop: #5cd18d; --drop-bg: #16301f; --rise: #ff7b70; --rise-bg: #3a1714;
+    --m-s24: #38bdf8; --m-s25: #a78bfa; --m-ip15: #cbd5e1; --m-vivo: #fbbf24; --m-mi: #fb923c;
+    --c-s24-bg: #082f49; --c-s24: #7dd3fc; --c-s25-bg: #2e1065; --c-s25: #c4b5fd;
+    --c-vivo-bg: #451a03; --c-vivo: #fcd34d; --c-ip15-bg: #1e293b; --c-ip15: #cbd5e1;
+    --c-mi-bg: #431407; --c-mi: #fdba74; --c-hb-bg: #14301f; --c-hb: #7fd8a3;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; text-wrap: balance; }
+  .sub { color: var(--muted); margin: 0 0 4px; }
+  .sub b { color: var(--switch); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .view-switcher { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 20px; border-bottom: 2px solid var(--line); padding-bottom: 12px; }
+  .vtab { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease; display: inline-flex; align-items: center; gap: 8px; }
+  .vtab:hover { background: var(--chip); color: var(--ink); }
+  .vtab.active { background: var(--switch); border-color: var(--switch); color: #fff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25); }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 14px; position: sticky; top: 0; background: var(--bg); padding-top: 8px; z-index: 5; }
+  nav.tabs button { border: 0; background: none; color: var(--muted); padding: 10px 12px; font: inherit; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; display: flex; gap: 6px; align-items: center; }
+  nav.tabs button .n { background: var(--chip); color: var(--ink); border-radius: 999px; padding: 0 8px; font-size: 12px; }
+  nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .tabdesc { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+
+  .tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .tools input[type="search"], .tools select, .tools button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .tools input[type="search"] { flex: 1 1 220px; min-width: 0; }
+  .tools label { color: var(--muted); font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .tools button { color: var(--muted); cursor: pointer; font-size: 13px; }
+
+  .list { display: grid; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); }
+  .card.plain { grid-template-columns: 1fr; }
+  .card[data-v="Looks good"] { border-left-color: var(--good); }
+  .card[data-v="Looks OK"] { border-left-color: var(--ok); }
+  .card[data-v="As described"] { border-left-color: var(--desc); }
+  .card[data-v="Caution"] { border-left-color: var(--caution); }
+  .card[data-v="High risk"] { border-left-color: var(--risk); }
+  .gal { background: #000; position: relative; display: flex; min-height: 150px; }
+  .gal .main { flex: 1; display: flex; align-items: center; justify-content: center; cursor: zoom-in; min-height: 260px; border: 0; padding: 0; background: none; }
+  .gal .main img { width: 100%; height: 320px; object-fit: contain; display: block; }
+  .gal .nophoto { color: #9aa1ad; font-size: 14px; margin: auto; }
+  .gal .step { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+  .gal .step:hover { background: rgba(0,0,0,.8); }
+  .gal .step.prev { left: 8px; } .gal .step.next { right: 8px; }
+  .gal .num { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .body { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .title { font-weight: 650; font-size: 16px; overflow-wrap: anywhere; }
+  .price { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .price b { font-size: 20px; }
+  .price s { color: var(--muted); font-size: 13px; display: block; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; color: var(--ink); white-space: nowrap; }
+  .chip.site { background: var(--c-hb-bg); color: var(--c-hb); }
+  .chip.m-s24 { background: var(--c-s24-bg); color: var(--c-s24); }
+  .chip.m-s25 { background: var(--c-s25-bg); color: var(--c-s25); }
+  .chip.m-vivo { background: var(--c-vivo-bg); color: var(--c-vivo); }
+  .chip.m-ip15 { background: var(--c-ip15-bg); color: var(--c-ip15); }
+  .chip.m-mi { background: var(--c-mi-bg); color: var(--c-mi); }
+  .chip.defect { background: var(--risk-bg); color: var(--risk); font-weight: 600; }
+  .chip.yes { background: var(--good-bg); color: var(--good); }
+  .chip.no { background: var(--caution-bg); color: var(--caution); }
+  .verdict { border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+  .verdict b { margin-right: 6px; }
+  .v-good { background: var(--good-bg); } .v-good b { color: var(--good); }
+  .v-ok { background: var(--ok-bg); } .v-ok b { color: var(--ok); }
+  .v-desc { background: var(--desc-bg); } .v-desc b { color: var(--desc); }
+  .v-caution { background: var(--caution-bg); } .v-caution b { color: var(--caution); }
+  .v-risk { background: var(--risk-bg); } .v-risk b { color: var(--risk); }
+  .note { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; max-width: 75ch; }
+  .meta { color: var(--muted); font-size: 13px; display: flex; gap: 6px 14px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .meta a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .meta a:hover { text-decoration: underline; }
+  .badge-new { background: var(--accent); color: #fff; border-radius: 6px; font-size: 11px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+  :root[data-theme="dark"] .badge-new { color: #0f1115; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge-new { color: #0f1115; } }
+  .empty { color: var(--muted); padding: 30px; text-align: center; }
+  .more { display: block; margin: 16px auto 0; font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  details.check { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-top: 24px; }
+  details.check summary { font-weight: 650; cursor: pointer; }
+  details.check li { margin: 4px 0; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 18px; max-width: 80ch; }
+
+  .lb { position: fixed; inset: 0; background: rgba(0,0,0,.94); display: none; align-items: center; justify-content: center; z-index: 50; padding: 48px 64px; }
+  .lb.on { display: flex; }
+  .lb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .lb button { position: absolute; background: rgba(255,255,255,.12); color: #fff; border: 0; font-size: 28px; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; }
+  .lb button:hover { background: rgba(255,255,255,.25); }
+  .lb .prev { left: 10px; top: 50%; transform: translateY(-50%); }
+  .lb .next { right: 10px; top: 50%; transform: translateY(-50%); }
+  .lb .close { top: 10px; right: 10px; font-size: 22px; }
+  .lb .cap { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; color: #ddd; font-size: 14px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 4px 14px rgba(0,0,0,0.04); margin-bottom: 24px; }
+  .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .panel-title { font-size: 18px; font-weight: 700; margin: 0; }
+  .panel-sub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pills .lab { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .pill { background: var(--soft); border: 1px solid var(--line); border-radius: 20px; padding: 5px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .pill[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chart-wrapper { position: relative; width: 100%; overflow-x: auto; margin-top: 16px; }
+  .chart-svg { width: 100%; height: auto; min-width: 600px; display: block; color: var(--ink); touch-action: pan-y; }
+  .chart-tooltip { position: absolute; top: 8px; background: rgba(15, 23, 42, 0.94); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .15s ease; z-index: 10; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .chart-tooltip div { display: flex; gap: 6px; align-items: center; }
+  .tcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 20px; }
+  .tcard { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 16px; border-left: 4px solid var(--line); }
+  .tcard-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tcard-val { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tcard-meta { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+  .trend { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 12px; white-space: nowrap; background: var(--chip); color: var(--muted); }
+  .trend.down { background: var(--drop-bg); color: var(--drop); }
+  .trend.up { background: var(--rise-bg); color: var(--rise); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table.drops { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
+  table.drops th { background: var(--soft); padding: 12px 14px; font-weight: 700; color: var(--muted); border-bottom: 2px solid var(--line); white-space: nowrap; }
+  table.drops td { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  table.drops tr:last-child td { border-bottom: 0; }
+  table.drops tr:hover td { background: var(--soft); }
+  table.drops a { color: var(--switch); font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .drop-amt { font-weight: 800; color: var(--drop); white-space: nowrap; }
+  .drop-was { text-decoration: line-through; color: var(--muted); white-space: nowrap; }
+
+  @media (max-width: 720px) {
+    .card { grid-template-columns: 1fr; }
+    .gal .main img { height: 260px; }
+    .lb { padding: 48px 8px; }
+    h1 { font-size: 22px; }
+    .vtab { padding: 8px 12px; font-size: 14px; }
+    .panel { padding: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>Bot collection</h1>
-    <span class="stamp" id="stamp">Loading…</span>
-  </header>
+  <h1>Flagship used phone listings in Nepal</h1>
+  <p class="sub">Secondhand flagships on Hamrobazar (S24/S25 Ultra, Vivo X300, iPhone 15 Pro, Xiaomi 14/15 Ultra), plus jobs and IT companies &bull; <b id="updated">Loading…</b></p>
 
-  <nav aria-label="Collections">
-    <a href="#phones" data-view="phones">Phones<span class="n" id="n-phones">0</span></a>
-    <a href="#jobs" data-view="jobs">Jobs<span class="n" id="n-jobs">0</span></a>
-    <a href="#companies" data-view="companies">Companies<span class="n" id="n-companies">0</span></a>
-  </nav>
-
-  <div class="summary" id="summary" hidden></div>
-
-  <div class="tools">
-    <input type="search" id="search" placeholder="Search" aria-label="Search this list">
-    <select id="filter" aria-label="Filter"></select>
-    <select id="sort" aria-label="Sort"></select>
+  <div class="view-switcher" role="tablist" id="views">
+    <button class="vtab" data-v="listings" role="tab">📱 Listings Explorer (<span id="n-listings">0</span>)</button>
+    <button class="vtab" data-v="trends" role="tab">📈 Price Trends &amp; Graphs</button>
+    <button class="vtab" data-v="drops" role="tab">🏷️ Price Drops (<span id="n-drops">0</span>)</button>
+    <button class="vtab" data-v="jobs" role="tab">💼 Jobs (<span id="n-jobs">0</span>)</button>
+    <button class="vtab" data-v="companies" role="tab">🏢 Companies (<span id="n-companies">0</span>)</button>
   </div>
 
-  <div class="count" id="count"></div>
-  <ul class="rows" id="rows"></ul>
+  <section id="view-listings" hidden>
+    <div class="stats" id="stats"></div>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <p class="tabdesc" id="tabdesc"></p>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search title, seller, location, notes…" aria-label="Search listings">
+      <select id="model" aria-label="Model"><option value="">All models</option></select>
+      <select id="storage" aria-label="Storage"><option value="">Any storage</option><option>128GB</option><option>256GB</option><option>512GB</option><option>1TB</option></select>
+      <select id="sort" aria-label="Sort"><option value="price">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="new">Newest first</option></select>
+      <label><input type="checkbox" id="hideDefects"> Hide hardware defects</label>
+      <button id="btnReset" type="button">Reset filters</button>
+    </div>
+    <div class="list" id="list"></div>
+    <button class="more" id="more" type="button" hidden>Show more</button>
+    <details class="check">
+      <summary>Before you pay: in-person checklist</summary>
+      <ul>
+        <li><b>Settings › About phone</b> should show the model you came for (an S24 Ultra is <b>SM-S928B</b>).</li>
+        <li>Dial <code>*#06#</code> and match the IMEI to the box and the back sticker.</li>
+        <li>On a Samsung, dial <code>*#0*#</code> and run the Red / Green / Blue / Black screen tests. Look for tint, spots or uneven brightness (signs of a non-original display). Test touch and the fingerprint sensor.</li>
+        <li><b>Settings › Battery › Battery information</b> for battery health.</li>
+        <li>Check the S Pen, speakers, all cameras and 5G/SIM.</li>
+        <li>Never pay an advance or deposit before seeing the phone. Prices far below the typical range are usually bait.</li>
+      </ul>
+    </details>
+    <footer>Listings come from Hamrobazar and photos load from its servers. The verdict is a rough hint from the advert's wording, photo count and price. It is not a check of the phone itself.</footer>
+  </section>
 
-  <footer id="foot"></footer>
+  <section id="view-trends" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">📈 Secondhand smartphone price trends in Nepal</h2>
+          <p class="panel-sub">Asking prices over time for each model. One point per day the data was refreshed.</p>
+        </div>
+        <div class="pills" id="metrics">
+          <button class="pill" data-metric="med" type="button">Median price</button>
+          <button class="pill" data-metric="avg" type="button">Average price</button>
+          <button class="pill" data-metric="min" type="button">Best deal (min)</button>
+        </div>
+      </div>
+      <div class="pills" id="lines"><span class="lab">Filter lines:</span></div>
+      <div class="chart-wrapper">
+        <div id="chart"></div>
+        <div class="chart-tooltip" id="tip"></div>
+      </div>
+      <div class="tcards" id="tcards"></div>
+    </div>
+  </section>
+
+  <section id="view-drops" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">🏷️ Recorded price reductions &amp; bargains</h2>
+          <p class="panel-sub">Every phone whose seller cut the asking price after first posting it on Hamrobazar.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="drops">
+          <thead><tr><th>Model</th><th>Listing title</th><th>Seller &amp; location</th><th>Original price</th><th>Current price</th><th>Price cut</th><th>Action</th></tr></thead>
+          <tbody id="dropsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-jobs" hidden>
+    <div class="tools">
+      <input id="jq" type="search" placeholder="Search title, company, location…" aria-label="Search jobs">
+      <select id="jsource" aria-label="Source"><option value="">Any source</option></select>
+      <select id="jsort" aria-label="Sort"><option value="new">Newest first</option><option value="title">Title A to Z</option><option value="company">Company A to Z</option></select>
+    </div>
+    <div class="list" id="jobsList"></div>
+    <footer>Jobs match the chosen roles, are in the Kathmandu Valley or open to remote work from Nepal, were posted in the last 14 days, and had a working link when this page was last refreshed.</footer>
+  </section>
+
+  <section id="view-companies" hidden>
+    <div class="tools">
+      <input id="cq" type="search" placeholder="Search name, email, description…" aria-label="Search companies">
+      <select id="cstatus" aria-label="Status"><option value="">Any status</option><option value="has email">Has a contact email</option><option value="no email found">No email found</option><option value="website not confirmed">Website not confirmed</option></select>
+    </div>
+    <div class="list" id="companiesList"></div>
+    <footer>Companies are IT employers advertising on merojob plus a list of well-known Kathmandu IT firms. Emails were read from each company's own website.</footer>
+  </section>
 </div>
 
+<div class="lb" id="lb" role="dialog" aria-label="Listing photos"><img alt="Listing photo"><button class="prev" aria-label="Previous photo">‹</button><button class="next" aria-label="Next photo">›</button><button class="close" aria-label="Close">✕</button><div class="cap"></div></div>
+
 <script>
-const $ = id => document.getElementById(id);
-const state = { view: "phones", q: "", filter: { phones: "", jobs: "", companies: "" }, sort: { phones: "price-asc", jobs: "newest", companies: "name" }, model: "" };
-let data = { phones: [], jobs: [], companies: [], generated: "" };
-
-// Listing text comes from other people's adverts: always insert it as text, never as HTML.
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v; else if (v !== null && v !== undefined) node.setAttribute(k, v);
-  }
-  for (const c of children) if (c !== null && c !== undefined && c !== "") node.append(c);
-  return node;
-}
-const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : null;
-const link = (text, url, cls) => safeUrl(url) ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: cls }, text) : el("span", { class: cls }, text);
-const rupees = n => "Rs " + Number(n).toLocaleString("en-IN");
-const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
-
-function verdictClass(v) {
-  if (/^looks good/i.test(v)) return "good";
-  if (/^high risk/i.test(v)) return "bad";
-  if (/^(caution|fault)/i.test(v)) return "warn";
-  return "";
-}
-
-const VIEWS = {
-  phones: {
-    filters: [["", "Any verdict"], ["good", "Looks good"], ["ok", "Looks OK"], ["caution", "Caution"], ["fault", "Fault disclosed"], ["risk", "High risk"]],
-    sorts: [["price-asc", "Cheapest first"], ["price-desc", "Dearest first"], ["title", "Title A to Z"]],
-    text: p => [p.title, p.model, p.seller, p.location, p.storage, p.condition, p.defect, p.verdict].join(" "),
-    match(p, f) {
-      if (state.model && p.model !== state.model) return false;
-      const v = p.verdict.toLowerCase();
-      return !f || (f === "good" && v.startsWith("looks good")) || (f === "ok" && v === "looks ok") ||
-        (f === "caution" && v.startsWith("caution")) || (f === "fault" && v.startsWith("fault")) || (f === "risk" && v.startsWith("high risk"));
-    },
-    order: { "price-asc": (a, b) => a.price - b.price, "price-desc": (a, b) => b.price - a.price, title: (a, b) => a.title.localeCompare(b.title) },
-    row(p) {
-      const bits = [p.model, p.storage, p.condition, p.location, p.seller, p.posted].filter(Boolean).join(" · ");
-      return el("li", {},
-        el("div", { class: "main" }, link(p.title, p.url, "t"), el("div", { class: "meta" }, bits),
-          p.defect ? el("div", { class: "meta" }, "Seller mentions: " + p.defect) : null),
-        el("div", { class: "side" }, el("span", { class: "price" }, rupees(p.price)),
-          p.verdict ? el("span", { class: "pill " + verdictClass(p.verdict) }, p.verdict.split(":")[0]) : null));
-    },
-    foot: "Phone listings come from Hamrobazar. The verdict is a rough hint from the advert's wording, photo count and price. It is not a check of the phone itself."
-  },
-  jobs: {
-    filters: [["", "Any source"]],
-    sorts: [["newest", "Newest first"], ["title", "Title A to Z"], ["company", "Company A to Z"]],
-    text: j => [j.title, j.company, j.location, j.source].join(" "),
-    match: (j, f) => !f || j.source === f,
-    order: { newest: (a, b) => String(b.posted).localeCompare(String(a.posted)), title: (a, b) => a.title.localeCompare(b.title), company: (a, b) => a.company.localeCompare(b.company) },
-    row(j) {
-      return el("li", {},
-        el("div", { class: "main" }, link(j.title, j.url, "t"), el("div", { class: "meta" }, [j.company, j.location].filter(Boolean).join(" · "))),
-        el("div", { class: "side" }, el("span", { class: "pill" }, j.source), j.posted ? el("span", { class: "meta" }, String(j.posted).slice(0, 10)) : null));
-    },
-    foot: "Jobs match your keywords, are in the Kathmandu Valley or open to remote work from Nepal, were posted in the last 14 days, and had a working link when this page was made."
-  },
-  companies: {
-    filters: [["", "Any status"], ["has email", "Has a contact email"], ["no email found", "No email found"], ["website not confirmed", "Website not confirmed"]],
-    sorts: [["name", "Name A to Z"], ["status", "By status"]],
-    text: c => [c.company, c.email, c.website, c.about, c.notes].join(" "),
-    match: (c, f) => !f || c.status === f,
-    order: { name: (a, b) => a.company.localeCompare(b.company), status: (a, b) => a.status.localeCompare(b.status) || a.company.localeCompare(b.company) },
-    row(c) {
-      const meta = el("div", { class: "meta" });
-      if (c.email) meta.append(c.email);
-      if (c.email && c.website) meta.append(" · ");
-      if (safeUrl(c.website)) meta.append(link(c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), c.website));
-      return el("li", {},
-        el("div", { class: "main" }, el("span", { class: "t" }, c.company), meta,
-          c.about ? el("div", { class: "about" }, c.about) : null, c.notes ? el("div", { class: "meta" }, c.notes) : null),
-        el("div", { class: "side" }, el("span", { class: "pill " + (c.status === "has email" ? "good" : "warn") }, c.status)));
-    },
-    foot: "Companies are IT employers advertising on merojob plus a list of well-known Kathmandu IT firms. Emails were read from each company's own website. Whether a company has been emailed is kept on the phone that runs the bot and is not shown here."
-  }
+let DATA = [], JOBS = [], COMPANIES = [], HISTORY = [];
+const PAGE = 24;
+const MODELS = {
+  'S24 Ultra': { key: 's24', label: 'Galaxy S24 Ultra' },
+  'S25 Ultra': { key: 's25', label: 'Galaxy S25 Ultra' },
+  'iPhone 15 Pro': { key: 'ip15', label: 'iPhone 15 Pro / Max' },
+  'Vivo X300': { key: 'vivo', label: 'Vivo X300 Series' },
+  'Xiaomi 14/15 Ultra': { key: 'mi', label: 'Xiaomi 14 / 15 Ultra' }
 };
+const TABS = [
+  { key: 'all', label: 'All', color: 'var(--accent)', desc: 'Every listing found, cheapest first.' },
+  { key: 'Looks good', label: 'Looks good', color: 'var(--good)', desc: 'Best-documented listings: several photos and a mention of the box, bill or IMEI.' },
+  { key: 'Looks OK', label: 'Looks OK', color: 'var(--ok)', desc: 'Several photos and nothing suspicious in the wording.' },
+  { key: 'As described', label: 'As described', color: 'var(--desc)', desc: 'Damage or a replaced part is openly disclosed by the seller. Price it in.' },
+  { key: 'Caution', label: 'Caution', color: 'var(--caution)', desc: 'Few or no photos. Ask for more before going.' },
+  { key: 'High risk', label: 'High risk', color: 'var(--risk)', desc: 'Price far below market: likely bait. Avoid, or never pay in advance.' }
+];
+const VCLASS = { 'Looks good': 'v-good', 'Looks OK': 'v-ok', 'As described': 'v-desc', 'Caution': 'v-caution', 'High risk': 'v-risk' };
+const VIEWS = ['listings', 'trends', 'drops', 'jobs', 'companies'];
+let view = 'listings', tab = 'all', shown = PAGE, metric = 'med', line = 'ALL', lbItem = null, lbK = 0;
 
-function fill(select, options, value) {
-  select.replaceChildren(...options.map(([v, label]) => el("option", { value: v }, label)));
-  select.value = value;
+const $ = id => document.getElementById(id);
+// Advert text is written by strangers: it is always escaped before it goes into the page.
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const url = u => /^https?:\/\//i.test(u || '') ? esc(u) : '';
+const npr = n => n == null ? 'Ask' : 'NPR ' + Number(n).toLocaleString('en-IN');
+const rs = n => 'Rs ' + Number(n).toLocaleString('en-IN');
+const median = a => { const m = a.length >> 1; return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2); };
+const mclass = m => MODELS[m] ? 'm-' + MODELS[m].key : '';
+const day = iso => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+
+function prepare(p, generated) {
+  const [head, ...rest] = String(p.verdict || '').split(':');
+  const why = rest.join(':').trim();
+  const v = /^fault/i.test(head) ? 'As described' : head.trim();
+  const photos = (p.photos || []).filter(u => /^https:\/\//.test(u));
+  const seen = [photos.length ? `${photos.length} photo${photos.length > 1 ? 's' : ''} in listing.` : 'No photos in listing.',
+    p.negotiable ? 'Price is negotiable.' : '',
+    v === 'As described' ? `Seller mentions: ${p.defect}.` : why ? why[0].toUpperCase() + why.slice(1) + '.' : ''].filter(Boolean).join(' ');
+  const age = p.first ? (new Date(generated.slice(0, 10)) - new Date(p.first)) / 864e5 : 99;
+  return { ...p, v, seen, photos, isNew: age <= 2, loc: p.location || '', cond: p.condition || '' };
 }
 
-function renderSummary() {
-  const box = $("summary");
-  if (state.view !== "phones") { box.hidden = true; return; }
-  const models = [...new Set(data.phones.map(p => p.model))];
-  box.replaceChildren(...models.map(m => {
-    const prices = data.phones.filter(p => p.model === m).map(p => p.price);
-    const tile = el("button", { class: "tile", type: "button", "aria-pressed": String(state.model === m) },
-      el("b", {}, m), el("span", { class: "big" }, rupees(Math.min(...prices))),
-      el("small", {}, `lowest of ${prices.length} · typical ${rupees(median(prices))}`));
-    tile.addEventListener("click", () => { state.model = state.model === m ? "" : m; render(); });
-    return tile;
-  }));
-  box.hidden = models.length === 0;
+/* ---------- listings ---------- */
+function filtered(ignoreTab) {
+  const q = $('q').value.trim().toLowerCase(), mod = $('model').value, st = $('storage').value, hideDef = $('hideDefects').checked;
+  let a = DATA.filter(d => (!hideDef || !d.defect) && (!mod || d.model === mod) && (!st || d.storage === st)
+    && (!q || [d.model, d.title, d.seller, d.loc, d.note, d.seen, d.cond, d.defect ? 'hardware defect ' + d.defect : ''].join(' ').toLowerCase().includes(q)));
+  if (!ignoreTab && tab !== 'all') a = a.filter(d => d.v === tab);
+  const s = $('sort').value;
+  if (s === 'new') return a.sort((x, y) => String(y.first || '').localeCompare(String(x.first || '')) || x.price - y.price);
+  const dir = s === 'price-desc' ? -1 : 1;
+  return a.sort((x, y) => (x.price - y.price) * dir);
 }
 
-function render() {
-  const view = VIEWS[state.view], all = data[state.view];
-  document.querySelectorAll("nav a").forEach(a => a.dataset.view === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = all.filter(x => view.match(x, state.filter[state.view]))
-    .filter(x => { const t = view.text(x).toLowerCase(); return words.every(w => t.includes(w)); })
-    .sort(view.order[state.sort[state.view]]);
-  renderSummary();
-  $("count").textContent = shown.length === all.length ? `${all.length} in total` : `${shown.length} of ${all.length} shown`;
-  $("rows").replaceChildren(...(shown.length ? shown.map(view.row) : [el("li", { class: "empty" }, all.length ? "Nothing matches. Clear the search or filter." : "Nothing collected yet.")]));
-  $("foot").textContent = view.foot;
+function renderStats() {
+  const mod = $('model').value;
+  const pool = DATA.filter(d => !mod || d.model === mod);
+  const p = pool.filter(d => d.price >= 50000 && d.v !== 'High risk').map(d => d.price).sort((a, b) => a - b);
+  const best = pool.filter(d => d.v === 'Looks good' || d.v === 'Looks OK').sort((a, b) => a.price - b.price)[0];
+  $('stats').innerHTML = [
+    [pool.length, (mod ? esc(mod) + ' ' : '') + 'listings tracked'],
+    [p.length ? npr(p[0]) + ' – ' + npr(p[p.length - 1]).replace('NPR ', '') : '—', 'typical price range'],
+    [p.length ? npr(median(p)) : '—', 'median price'],
+    [best ? npr(best.price) : '—', 'cheapest recommended' + (best && best.seller ? ' · ' + esc(best.seller) : '')]
+  ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
 }
 
+function renderTabs() {
+  const base = filtered(true);
+  if (tab !== 'all' && base.length && !base.some(d => d.v === tab)) tab = 'all';
+  $('tabs').innerHTML = TABS.map(t => {
+    const n = t.key === 'all' ? base.length : base.filter(d => d.v === t.key).length;
+    return `<button role="tab" aria-selected="${t.key === tab}" data-k="${esc(t.key)}"><span class="dot" style="background:${t.color}"></span>${t.label}<span class="n">${n}</span></button>`;
+  }).join('');
+  $('tabdesc').textContent = TABS.find(t => t.key === tab).desc;
+}
+
+function card(d) {
+  const i = DATA.indexOf(d), n = d.photos.length, link = url(d.url);
+  const gal = n
+    ? `<button class="main" type="button" aria-label="Open photos full size"><img loading="lazy" src="${esc(d.photos[0])}" alt="Photo 1 of ${n} from this listing"></button>`
+      + (n > 1 ? `<button class="step prev" type="button" aria-label="Previous photo">‹</button><button class="step next" type="button" aria-label="Next photo">›</button><span class="num">1 / ${n}</span>` : '')
+    : '<span class="nophoto">No photo</span>';
+  return `
+    <article class="card" data-v="${esc(d.v)}">
+      <div class="gal" data-i="${i}" data-k="0">${gal}</div>
+      <div class="body">
+        <div class="top">
+          <div class="title">${esc(d.title)}${d.isNew ? '<span class="badge-new">New</span>' : ''}</div>
+          <div class="price"><b>${npr(d.price)}</b>${d.was ? `<s>${npr(d.was)}</s>` : ''}</div>
+        </div>
+        <div class="chips">
+          <span class="chip ${mclass(d.model)}">${esc(d.model)}</span>
+          <span class="chip site">Hamrobazar</span>
+          ${d.storage ? `<span class="chip">${esc(d.storage)}</span>` : ''}
+          ${d.cond ? `<span class="chip">${esc(d.cond)}</span>` : ''}
+          <span class="chip">${d.negotiable ? 'Negotiable' : 'Fixed'}</span>
+          ${d.defect ? `<span class="chip defect">${esc(d.defect)}</span>` : ''}
+        </div>
+        <div class="verdict ${VCLASS[d.v] || ''}"><b>${esc(d.v)}</b>${esc(d.seen)}</div>
+        ${d.note ? `<div class="note">${esc(d.note)}</div>` : ''}
+        <div class="meta">
+          ${d.seller ? `<span>👤 ${esc(d.seller)}</span>` : ''}${d.loc ? `<span>📍 ${esc(d.loc)}</span>` : ''}${d.posted ? `<span>🕒 ${esc(d.posted)}</span>` : ''}
+          ${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer">Open listing ↗</a>` : ''}
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderList() {
+  const a = filtered();
+  $('list').innerHTML = a.length ? a.slice(0, shown).map(card).join('') : `<div class="empty">${DATA.length ? 'No listings match these filters.' : 'No listings collected yet.'}</div>`;
+  $('more').hidden = a.length <= shown;
+  $('more').textContent = `Show ${Math.min(PAGE, a.length - shown)} more (${a.length - shown} left)`;
+}
+function renderListings() { renderStats(); renderTabs(); renderList(); }
+
+function galShow(g, k) {
+  const d = DATA[+g.dataset.i], n = d.photos.length;
+  k = (k + n) % n; g.dataset.k = k;
+  const img = g.querySelector('.main img');
+  img.src = d.photos[k]; img.alt = `Photo ${k + 1} of ${n} from this listing`;
+  const num = g.querySelector('.num'); if (num) num.textContent = `${k + 1} / ${n}`;
+}
+function lbShow() {
+  const p = lbItem.photos; lbK = (lbK + p.length) % p.length;
+  $('lb').querySelector('img').src = p[lbK];
+  $('lb').querySelector('.cap').textContent = [lbItem.seller, npr(lbItem.price), `photo ${lbK + 1} of ${p.length}`].filter(Boolean).join(' · ');
+  $('lb').querySelectorAll('.prev,.next').forEach(b => b.style.display = p.length > 1 ? '' : 'none');
+}
+
+/* ---------- trends ---------- */
+function renderChart() {
+  const pts = HISTORY.filter(h => Object.keys(MODELS).some(m => h[m]));
+  const active = Object.keys(MODELS).filter(m => line === 'ALL' || line === m);
+  const vals = pts.flatMap(h => active.map(m => h[m] && h[m][metric]).filter(v => v != null));
+  if (!vals.length) { $('chart').innerHTML = '<div class="empty">No price history recorded yet. A point is added each day the data is refreshed.</div>'; return; }
+  const w = 860, h = 360, padL = 56, padR = 24, padT = 20, padB = 40, innerW = w - padL - padR, innerH = h - padT - padB;
+  const step = 10000;
+  let lo = Math.floor(Math.min(...vals) / step) * step, hi = Math.ceil(Math.max(...vals) / step) * step;
+  if (lo === hi) { lo -= step; hi += step; }
+  const t = pts.map(p => new Date(p.date + 'T00:00:00').getTime()), t0 = t[0], t1 = t[t.length - 1];
+  const X = i => t1 === t0 ? padL + innerW / 2 : padL + (t[i] - t0) / (t1 - t0) * innerW;
+  const Y = v => padT + innerH - (v - lo) / (hi - lo) * innerH;
+  let out = '';
+  const ticks = Math.min(6, (hi - lo) / step);
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (hi - lo) * i / ticks, y = Y(v);
+    out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.1" />`
+      + `<text x="${padL - 8}" y="${y + 4}" font-size="11" fill="currentColor" opacity="0.65" text-anchor="end">${Math.round(v / 1000)}k</text>`;
+  }
+  const every = Math.max(1, Math.ceil(pts.length / 8));
+  pts.forEach((p, i) => { if (i % every === 0 || i === pts.length - 1 && i % every > every / 2) out += `<text x="${X(i)}" y="${h - 14}" font-size="11" fill="currentColor" opacity="0.7" text-anchor="middle">${esc(day(p.date))}</text>`; });
+  active.forEach(m => {
+    const c = `var(--m-${MODELS[m].key})`;
+    const xy = pts.map((p, i) => p[m] && p[m][metric] != null ? [X(i), Y(p[m][metric])] : null).filter(Boolean);
+    if (xy.length > 1) out += `<path d="M ${xy.map(p => p.join(' ')).join(' L ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
+    const last = xy[xy.length - 1];
+    if (xy.length === 1 || pts.length <= 12) xy.forEach(p => out += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${c}" />`);
+    else if (last) out += `<circle cx="${last[0]}" cy="${last[1]}" r="4" fill="${c}" />`;
+  });
+  $('chart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="Line chart of ${metric === 'med' ? 'median' : metric === 'avg' ? 'average' : 'lowest'} asking price per model over time">${out}<line id="guide" y1="${padT}" y2="${padT + innerH}" stroke="currentColor" stroke-opacity="0.35" visibility="hidden" /></svg>`;
+  const svg = $('chart').firstChild, tip = $('tip'), guide = svg.querySelector('#guide');
+  const name = { med: 'Median', avg: 'Average', min: 'Lowest' }[metric];
+  svg.onpointermove = svg.onpointerdown = e => {
+    const box = svg.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * w;
+    let i = 0; pts.forEach((_, k) => { if (Math.abs(X(k) - x) < Math.abs(X(i) - x)) i = k; });
+    const rows = active.filter(m => pts[i][m] && pts[i][m][metric] != null).sort((a, b) => pts[i][b][metric] - pts[i][a][metric])
+      .map(m => `<div><span class="dot" style="background:var(--m-${MODELS[m].key})"></span>${esc(m)}: <b>${rs(pts[i][m][metric])}</b></div>`);
+    if (!rows.length) { tip.style.opacity = 0; return; }
+    guide.setAttribute('x1', X(i)); guide.setAttribute('x2', X(i)); guide.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${esc(day(pts[i].date))}</b> · ${name}` + rows.join('');
+    const px = X(i) / w * box.width;
+    tip.style.left = Math.min(Math.max(px + 12, 0), box.width - tip.offsetWidth - 4) + 'px';
+    if (px + 12 + tip.offsetWidth > box.width) tip.style.left = Math.max(px - tip.offsetWidth - 12, 0) + 'px';
+    tip.style.opacity = 1;
+  };
+  svg.onpointerleave = () => { tip.style.opacity = 0; guide.setAttribute('visibility', 'hidden'); };
+}
+
+function renderTrendCards() {
+  $('tcards').innerHTML = Object.keys(MODELS).map(m => {
+    const prices = DATA.filter(x => x.model === m && x.price >= 30000 && x.v !== 'High risk').map(x => x.price).sort((a, b) => a - b);
+    if (!prices.length) return '';
+    const med = median(prices), avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+    const first = HISTORY.find(h => h[m] && h[m].med);
+    const pct = first && first[m].med !== med ? (med - first[m].med) / first[m].med * 100 : 0;
+    const badge = !first ? '' : pct < 0 ? `<span class="trend down" title="Median since ${esc(day(first.date))}">↓ ${Math.abs(pct).toFixed(1)}%</span>`
+      : pct > 0 ? `<span class="trend up" title="Median since ${esc(day(first.date))}">↑ +${pct.toFixed(1)}%</span>` : '<span class="trend">0%</span>';
+    return `<div class="tcard" style="border-left-color:var(--m-${MODELS[m].key})">
+      <div class="tcard-name"><span>${MODELS[m].label}</span>${badge}</div>
+      <div class="tcard-val">${rs(med)}</div>
+      <div class="tcard-meta"><span>Avg: Rs ${Math.round(avg / 1000)}k · Min: Rs ${Math.round(prices[0] / 1000)}k</span><span><b>${prices.length}</b> live</span></div>
+    </div>`;
+  }).join('');
+}
+function renderTrends() {
+  document.querySelectorAll('#metrics .pill').forEach(b => b.setAttribute('aria-pressed', b.dataset.metric === metric));
+  document.querySelectorAll('#lines .pill').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === line));
+  renderChart(); renderTrendCards();
+}
+
+/* ---------- drops ---------- */
+const drops = () => DATA.filter(x => x.was && x.was > x.price).sort((a, b) => (b.was - b.price) - (a.was - a.price));
+function renderDrops() {
+  const a = drops();
+  $('dropsBody').innerHTML = a.length ? a.map(d => {
+    const cut = d.was - d.price, link = url(d.url);
+    return `<tr>
+      <td><span class="chip ${mclass(d.model)}">${esc(d.model)}</span></td>
+      <td><b>${esc(d.title)}</b></td>
+      <td>${esc(d.seller)}${d.loc ? ` <span style="opacity:.65">(${esc(d.loc)})</span>` : ''}</td>
+      <td><span class="drop-was">${rs(d.was)}</span></td>
+      <td><b>${rs(d.price)}</b></td>
+      <td><span class="drop-amt">-${rs(cut)} (${Math.round(cut / d.was * 100)}% off)</span></td>
+      <td>${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer">View →</a>` : ''}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="7" class="empty">No price cuts recorded yet. A cut shows up here when a seller lowers the price between two refreshes.</td></tr>';
+}
+
+/* ---------- jobs and companies ---------- */
+function renderJobs() {
+  const q = $('jq').value.trim().toLowerCase(), src = $('jsource').value, s = $('jsort').value;
+  const a = JOBS.filter(j => (!src || j.source === src) && (!q || [j.title, j.company, j.location, j.source].join(' ').toLowerCase().includes(q)))
+    .sort(s === 'title' ? (x, y) => x.title.localeCompare(y.title) : s === 'company' ? (x, y) => String(x.company).localeCompare(String(y.company))
+      : (x, y) => String(y.posted).localeCompare(String(x.posted)));
+  $('jobsList').innerHTML = a.length ? a.map(j => {
+    const link = url(j.url);
+    return `<article class="card plain"><div class="body">
+      <div class="top"><div class="title">${esc(j.title)}</div></div>
+      <div class="chips"><span class="chip site">${esc(j.source)}</span>${j.posted ? `<span class="chip">Posted ${esc(String(j.posted).slice(0, 10))}</span>` : ''}</div>
+      <div class="meta">${j.company ? `<span>🏢 ${esc(j.company)}</span>` : ''}${j.location ? `<span>📍 ${esc(j.location)}</span>` : ''}
+        ${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer">Open posting ↗</a>` : ''}</div>
+    </div></article>`;
+  }).join('') : `<div class="empty">${JOBS.length ? 'No jobs match these filters.' : 'No jobs collected yet.'}</div>`;
+}
+function renderCompanies() {
+  const q = $('cq').value.trim().toLowerCase(), st = $('cstatus').value;
+  const a = COMPANIES.filter(c => (!st || c.status === st) && (!q || [c.company, c.email, c.website, c.about, c.notes].join(' ').toLowerCase().includes(q)))
+    .sort((x, y) => x.company.localeCompare(y.company));
+  $('companiesList').innerHTML = a.length ? a.map(c => {
+    const link = url(c.website);
+    return `<article class="card plain"><div class="body">
+      <div class="top"><div class="title">${esc(c.company)}</div></div>
+      <div class="chips"><span class="chip ${c.status === 'has email' ? 'yes' : 'no'}">${esc(c.status)}</span></div>
+      ${c.about ? `<div class="note">${esc(c.about)}</div>` : ''}${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
+      <div class="meta">${c.email ? `<span>✉️ ${esc(c.email)}</span>` : ''}${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer">${esc(String(c.website).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))} ↗</a>` : ''}</div>
+    </div></article>`;
+  }).join('') : `<div class="empty">${COMPANIES.length ? 'No companies match these filters.' : 'No companies collected yet.'}</div>`;
+}
+
+/* ---------- wiring ---------- */
+const RENDER = { listings: renderListings, trends: renderTrends, drops: renderDrops, jobs: renderJobs, companies: renderCompanies };
 function show(name) {
-  state.view = VIEWS[name] ? name : "phones";
-  const view = VIEWS[state.view];
-  let filters = view.filters;
-  if (state.view === "jobs") filters = [["", "Any source"], ...[...new Set(data.jobs.map(j => j.source))].sort().map(s => [s, s])];
-  fill($("filter"), filters, state.filter[state.view]);
-  fill($("sort"), view.sorts, state.sort[state.view]);
-  $("search").placeholder = "Search " + state.view;
-  render();
+  view = VIEWS.includes(name) ? name : 'listings';
+  document.querySelectorAll('.vtab').forEach(b => { const on = b.dataset.v === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+  VIEWS.forEach(v => $('view-' + v).hidden = v !== view);
+  RENDER[view]();
 }
+$('views').addEventListener('click', e => { const b = e.target.closest('.vtab'); if (b) location.hash = b.dataset.v; });
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; shown = PAGE; renderListings(); });
+['q', 'model', 'storage', 'sort', 'hideDefects'].forEach(id => $(id).addEventListener('input', () => { shown = PAGE; renderListings(); }));
+$('btnReset').addEventListener('click', () => {
+  $('q').value = ''; $('model').value = ''; $('storage').value = ''; $('sort').value = 'price'; $('hideDefects').checked = false;
+  tab = 'all'; shown = PAGE; renderListings();
+});
+$('more').addEventListener('click', () => { shown += PAGE; renderList(); });
+['jq', 'jsource', 'jsort'].forEach(id => $(id).addEventListener('input', renderJobs));
+['cq', 'cstatus'].forEach(id => $(id).addEventListener('input', renderCompanies));
+$('metrics').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { metric = b.dataset.metric; renderTrends(); } });
+$('lines').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { line = b.dataset.m; renderTrends(); } });
+$('list').addEventListener('click', e => {
+  const g = e.target.closest('.gal'); if (!g) return;
+  const d = DATA[+g.dataset.i]; if (!d.photos.length) return;
+  if (e.target.closest('.prev')) galShow(g, +g.dataset.k - 1);
+  else if (e.target.closest('.next')) galShow(g, +g.dataset.k + 1);
+  else if (e.target.closest('.main')) { lbItem = d; lbK = +g.dataset.k; lbShow(); $('lb').classList.add('on'); $('lb').querySelector('.close').focus(); }
+});
+$('lb').addEventListener('click', e => {
+  if (e.target.closest('.prev')) { lbK--; lbShow(); }
+  else if (e.target.closest('.next')) { lbK++; lbShow(); }
+  else if (e.target.closest('.close') || e.target === $('lb')) $('lb').classList.remove('on');
+});
+document.addEventListener('keydown', e => {
+  if (!$('lb').classList.contains('on')) return;
+  if (e.key === 'Escape') $('lb').classList.remove('on');
+  if (e.key === 'ArrowLeft') { lbK--; lbShow(); }
+  if (e.key === 'ArrowRight') { lbK++; lbShow(); }
+});
 
-$("search").addEventListener("input", e => { state.q = e.target.value; render(); });
-$("filter").addEventListener("change", e => { state.filter[state.view] = e.target.value; render(); });
-$("sort").addEventListener("change", e => { state.sort[state.view] = e.target.value; render(); });
-addEventListener("hashchange", () => show(location.hash.slice(1)));
-
-fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
-  data = d;
-  for (const k of ["phones", "jobs", "companies"]) $("n-" + k).textContent = d[k].length;
-  const when = new Date(d.generated);
-  $("stamp").textContent = "Snapshot taken " + (isNaN(when) ? d.generated : when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
+fetch('data.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  const generated = String(d.generated || '');
+  DATA = (d.phones || []).map(p => prepare(p, generated));
+  JOBS = d.jobs || []; COMPANIES = d.companies || []; HISTORY = d.history || [];
+  const when = new Date(generated);
+  $('updated').textContent = 'Updated ' + (isNaN(when) ? generated : when.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }));
+  $('n-listings').textContent = DATA.length; $('n-drops').textContent = drops().length;
+  $('n-jobs').textContent = JOBS.length; $('n-companies').textContent = COMPANIES.length;
+  const have = new Set(DATA.map(p => p.model));
+  $('model').insertAdjacentHTML('beforeend', Object.keys(MODELS).filter(m => have.has(m)).map(m => `<option value="${esc(m)}">${MODELS[m].label}</option>`).join(''));
+  $('jsource').insertAdjacentHTML('beforeend', [...new Set(JOBS.map(j => j.source))].sort().map(s => `<option>${esc(s)}</option>`).join(''));
+  $('lines').insertAdjacentHTML('beforeend', '<button class="pill" data-m="ALL" type="button">All models</button>'
+    + Object.keys(MODELS).map(m => `<button class="pill" data-m="${esc(m)}" type="button"><span class="dot" style="background:var(--m-${MODELS[m].key})"></span>${esc(m)}</button>`).join(''));
   show(location.hash.slice(1));
 }).catch(() => {
-  $("stamp").textContent = "";
-  $("rows").replaceChildren(el("li", { class: "empty" }, "The collection data could not be loaded. Reload the page; if it still fails, ask for the page to be republished."));
+  $('updated').textContent = '';
+  $('view-listings').hidden = false;
+  $('list').innerHTML = '<div class="empty">The collection data could not be loaded. Reload the page; if it still fails, type /site in Discord to republish it.</div>';
 });
 </script>
 </body>

@@ -177,6 +177,16 @@
   .drop-amt { font-weight: 800; color: var(--drop); white-space: nowrap; }
   .drop-was { text-decoration: line-through; color: var(--muted); white-space: nowrap; }
 
+  .guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .guide { background: var(--soft); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 10px; padding: 16px; }
+  .guide h3 { font-size: 15px; margin: 0 0 6px; }
+  .guide .king { font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+  .guide p { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+  .guide .range { margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--drop); }
+  .live-head { font-size: 16px; margin: 0 0 14px; }
+  .chip.cam { background: var(--c-s24-bg); color: var(--c-s24); font-weight: 700; white-space: normal; }
+  .highlight { font-size: 12.5px; color: var(--drop); font-weight: 600; }
+
   @media (max-width: 720px) {
     .card { grid-template-columns: 1fr; }
     .gal .main img { height: 260px; }
@@ -197,6 +207,7 @@
     <button class="vtab" data-v="listings" role="tab">📱 Listings Explorer (<span id="n-listings">0</span>)</button>
     <button class="vtab" data-v="trends" role="tab">📈 Price Trends &amp; Graphs</button>
     <button class="vtab" data-v="drops" role="tab">🏷️ Price Drops (<span id="n-drops">0</span>)</button>
+    <button class="vtab" data-v="cameras" role="tab">📸 Best Android Camera (Rs 20k–30k)</button>
     <button class="vtab" data-v="jobs" role="tab">💼 Jobs (<span id="n-jobs">0</span>)</button>
     <button class="vtab" data-v="companies" role="tab">🏢 Companies (<span id="n-companies">0</span>)</button>
   </div>
@@ -268,6 +279,29 @@
     </div>
   </section>
 
+  <section id="view-cameras" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">📸 Best Android camera phones around Rs 20,000 – Rs 30,000 in Nepal</h2>
+          <p class="panel-sub">Secondhand smartphones that punch far above their weight in photo dynamic range, portraiture, OIS stabilization &amp; 4K video.</p>
+        </div>
+      </div>
+      <div class="guides">
+        <div class="guide" style="border-top-color:#4285F4"><h3>🥇 Google Pixel 6a / 7a</h3><div class="king" style="color:#4285F4">King of stills, Night Sight &amp; HDR</div>
+          <p>Unmatched Google computational photography, natural skin tones, zero shutter lag, and class-leading Night Sight portraits that beat new Rs 50k phones.</p><div class="range">Typical market: Rs 21,000 – 28,000</div></div>
+        <div class="guide" style="border-top-color:#3b82f6"><h3>🥈 Samsung Galaxy S21+ / S21 FE</h3><div class="king" style="color:#3b82f6">King of zoom &amp; 8K video (3x telephoto)</div>
+          <p>Flagship 64MP telephoto lens with 3x hybrid optical zoom, OIS, vibrant Samsung colors, Dual Pixel PDAF, and pro-grade manual video controls.</p><div class="range">Typical market: Rs 21,000 – 26,000</div></div>
+        <div class="guide" style="border-top-color:#ea580c"><h3>🥉 Redmi Note 13 Pro+ 5G</h3><div class="king" style="color:#ea580c">King of 200MP ultra-detail &amp; lossless zoom</div>
+          <p>Massive 200MP 1/1.4" Samsung HP3 sensor with OIS, 2x &amp; 4x lossless in-sensor crop zoom, 120W charging, and flagship-level daylight sharpness.</p><div class="range">Typical market: Rs 25,000 – 33,000</div></div>
+        <div class="guide" style="border-top-color:#d97706"><h3>🏅 Vivo V27 / V29 5G</h3><div class="king" style="color:#d97706">King of low-light &amp; party portraits</div>
+          <p>Flagship Sony IMX766V 50MP sensor with OIS and proprietary Aura Light ring flash for soft, studio-quality low-light portraits.</p><div class="range">Typical market: Rs 20,000 – 26,000</div></div>
+      </div>
+      <h3 class="live-head">Live camera listings on Hamrobazar (Rs 18,000 – 33,000)</h3>
+      <div class="list" id="camerasList"></div>
+    </div>
+  </section>
+
   <section id="view-jobs" hidden>
     <div class="tools">
       <input id="jq" type="search" placeholder="Search title, company, location…" aria-label="Search jobs">
@@ -291,7 +325,7 @@
 <div class="lb" id="lb" role="dialog" aria-label="Listing photos"><img alt="Listing photo"><button class="prev" aria-label="Previous photo">‹</button><button class="next" aria-label="Next photo">›</button><button class="close" aria-label="Close">✕</button><div class="cap"></div></div>
 
 <script>
-let DATA = [], JOBS = [], COMPANIES = [], HISTORY = [];
+let DATA = [], JOBS = [], COMPANIES = [], HISTORY = [], CAMERAS = [];
 const PAGE = 24;
 const MODELS = {
   'S24 Ultra': { key: 's24', label: 'Galaxy S24 Ultra' },
@@ -309,7 +343,7 @@ const TABS = [
   { key: 'High risk', label: 'High risk', color: 'var(--risk)', desc: 'Price far below market: likely bait. Avoid, or never pay in advance.' }
 ];
 const VCLASS = { 'Looks good': 'v-good', 'Looks OK': 'v-ok', 'As described': 'v-desc', 'Caution': 'v-caution', 'High risk': 'v-risk' };
-const VIEWS = ['listings', 'trends', 'drops', 'jobs', 'companies'];
+const VIEWS = ['listings', 'trends', 'drops', 'cameras', 'jobs', 'companies'];
 let view = 'listings', tab = 'all', shown = PAGE, metric = 'med', line = 'ALL', lbItem = null, lbK = 0;
 
 const $ = id => document.getElementById(id);
@@ -369,15 +403,21 @@ function renderTabs() {
   $('tabdesc').textContent = TABS.find(t => t.key === tab).desc;
 }
 
-function card(d) {
-  const i = DATA.indexOf(d), n = d.photos.length, link = url(d.url);
+function gallery(d, i, src) {
+  const n = d.photos.length;
   const gal = n
     ? `<button class="main" type="button" aria-label="Open photos full size"><img loading="lazy" src="${esc(d.photos[0])}" alt="Photo 1 of ${n} from this listing"></button>`
       + (n > 1 ? `<button class="step prev" type="button" aria-label="Previous photo">‹</button><button class="step next" type="button" aria-label="Next photo">›</button><span class="num">1 / ${n}</span>` : '')
     : '<span class="nophoto">No photo</span>';
+  return `<div class="gal" data-i="${i}" data-src="${src}" data-k="0">${gal}</div>`;
+}
+const SOURCES = { phones: () => DATA, cameras: () => CAMERAS };
+
+function card(d) {
+  const link = url(d.url);
   return `
     <article class="card" data-v="${esc(d.v)}">
-      <div class="gal" data-i="${i}" data-k="0">${gal}</div>
+      ${gallery(d, DATA.indexOf(d), 'phones')}
       <div class="body">
         <div class="top">
           <div class="title">${esc(d.title)}${d.isNew ? '<span class="badge-new">New</span>' : ''}</div>
@@ -410,7 +450,7 @@ function renderList() {
 function renderListings() { renderStats(); renderTabs(); renderList(); }
 
 function galShow(g, k) {
-  const d = DATA[+g.dataset.i], n = d.photos.length;
+  const d = SOURCES[g.dataset.src]()[+g.dataset.i], n = d.photos.length;
   k = (k + n) % n; g.dataset.k = k;
   const img = g.querySelector('.main img');
   img.src = d.photos[k]; img.alt = `Photo ${k + 1} of ${n} from this listing`;
@@ -512,6 +552,23 @@ function renderDrops() {
   }).join('') : '<tr><td colspan="7" class="empty">No price cuts recorded yet. A cut shows up here when a seller lowers the price between two refreshes.</td></tr>';
 }
 
+/* ---------- budget camera phones ---------- */
+function renderCameras() {
+  $('camerasList').innerHTML = CAMERAS.length ? CAMERAS.map((d, i) => {
+    const link = url(d.url);
+    return `<article class="card">
+      ${gallery(d, i, 'cameras')}
+      <div class="body">
+        <div class="top"><div class="title">${esc(d.title)}</div><div class="price"><b>${npr(d.price)}</b></div></div>
+        <div class="chips"><span class="chip cam">${esc(d.kind)}</span>${d.storage ? `<span class="chip">${esc(d.storage)}</span>` : ''}${d.condition ? `<span class="chip">${esc(d.condition)}</span>` : ''}${d.defect ? `<span class="chip defect">${esc(d.defect)}</span>` : ''}</div>
+        <div class="highlight">📸 ${esc(d.highlight)}</div>
+        ${d.note ? `<div class="note">${esc(d.note)}</div>` : ''}
+        <div class="meta">${d.seller ? `<span>👤 ${esc(d.seller)}</span>` : ''}${d.location ? `<span>📍 ${esc(d.location)}</span>` : ''}${d.posted ? `<span>🕒 ${esc(d.posted)}</span>` : ''}
+          ${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer">Open listing ↗</a>` : ''}</div>
+      </div></article>`;
+  }).join('') : '<div class="empty">No camera phones in this price range right now.</div>';
+}
+
 /* ---------- jobs and companies ---------- */
 function renderJobs() {
   const q = $('jq').value.trim().toLowerCase(), src = $('jsource').value, s = $('jsort').value;
@@ -544,7 +601,7 @@ function renderCompanies() {
 }
 
 /* ---------- wiring ---------- */
-const RENDER = { listings: renderListings, trends: renderTrends, drops: renderDrops, jobs: renderJobs, companies: renderCompanies };
+const RENDER = { listings: renderListings, trends: renderTrends, drops: renderDrops, cameras: renderCameras, jobs: renderJobs, companies: renderCompanies };
 function show(name) {
   view = VIEWS.includes(name) ? name : 'listings';
   document.querySelectorAll('.vtab').forEach(b => { const on = b.dataset.v === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
@@ -564,13 +621,15 @@ $('more').addEventListener('click', () => { shown += PAGE; renderList(); });
 ['cq', 'cstatus'].forEach(id => $(id).addEventListener('input', renderCompanies));
 $('metrics').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { metric = b.dataset.metric; renderTrends(); } });
 $('lines').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { line = b.dataset.m; renderTrends(); } });
-$('list').addEventListener('click', e => {
+const onGallery = e => {
   const g = e.target.closest('.gal'); if (!g) return;
-  const d = DATA[+g.dataset.i]; if (!d.photos.length) return;
+  const d = SOURCES[g.dataset.src]()[+g.dataset.i]; if (!d.photos.length) return;
   if (e.target.closest('.prev')) galShow(g, +g.dataset.k - 1);
   else if (e.target.closest('.next')) galShow(g, +g.dataset.k + 1);
   else if (e.target.closest('.main')) { lbItem = d; lbK = +g.dataset.k; lbShow(); $('lb').classList.add('on'); $('lb').querySelector('.close').focus(); }
-});
+};
+$('list').addEventListener('click', onGallery);
+$('camerasList').addEventListener('click', onGallery);
 $('lb').addEventListener('click', e => {
   if (e.target.closest('.prev')) { lbK--; lbShow(); }
   else if (e.target.closest('.next')) { lbK++; lbShow(); }
@@ -586,6 +645,7 @@ document.addEventListener('keydown', e => {
 fetch('data.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
   const generated = String(d.generated || '');
   DATA = (d.phones || []).map(p => prepare(p, generated));
+  CAMERAS = (d.cameras || []).map(c => ({ ...c, photos: (c.photos || []).filter(u => /^https:\/\//.test(u)) }));
   JOBS = d.jobs || []; COMPANIES = d.companies || []; HISTORY = d.history || [];
   const when = new Date(generated);
   $('updated').textContent = 'Updated ' + (isNaN(when) ? generated : when.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }));

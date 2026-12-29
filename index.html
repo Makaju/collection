@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Bot collection browser</title>
+<meta name="claude:search" content="A browser for what a personal Discord bot has collected: used phone listings with prices and seller notes, job postings, and IT companies with contact details. Switch between three tabs, search by text, filter by model or status, and sort by price. A compact list layout with summary figures per phone model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a ledger. One narrow column of dense rows, the price or status
+   hanging on the right edge, a summary strip above each list. */
+:root {
+  --paper: #f3f5f4;
+  --surface: #ffffff;
+  --ink: #17211f;
+  --muted: #5d6b68;
+  --line: #d9dfdd;
+  --accent: #0f6b5c;
+  --accent-soft: #dcefeb;
+  --good: #1f7a45;   --good-bg: #e0f2e6;
+  --warn: #8a5a00;   --warn-bg: #fbedcf;
+  --bad: #a3271f;    --bad-bg: #fbe1de;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #101615; --surface: #18201f; --ink: #e6ecea; --muted: #94a3a0; --line: #2b3634;
+    --accent: #5cc7b2; --accent-soft: #1b3531;
+    --good: #7fd49c; --good-bg: #173524; --warn: #e9bd62; --warn-bg: #3a2d10; --bad: #f09088; --bad-bg: #3d1a17;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #101615; --surface: #18201f; --ink: #e6ecea; --muted: #94a3a0; --line: #2b3634;
+  --accent: #5cc7b2; --accent-soft: #1b3531;
+  --good: #7fd49c; --good-bg: #173524; --warn: #e9bd62; --warn-bg: #3a2d10; --bad: #f09088; --bad-bg: #3d1a17;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { max-width: 880px; margin: 0 auto; padding: 28px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+h1 { font: 700 26px/1.15 var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.stamp { color: var(--muted); font-size: 13px; }
+nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+nav a { padding: 9px 14px; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+nav a:hover { color: var(--ink); }
+nav a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+nav .n { font-variant-numeric: tabular-nums; font-size: 12px; margin-left: 5px; padding: 1px 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+input[type="search"], select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+input[type="search"] { flex: 1 1 220px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.tile { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tile b { font: 600 14px var(--display); }
+.tile .big { font: 700 19px var(--display); font-variant-numeric: tabular-nums; }
+.tile small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.count { color: var(--muted); font-size: 13px; }
+ul.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+ul.rows > li { display: flex; gap: 14px; justify-content: space-between; align-items: flex-start; padding: 12px 14px; border-top: 1px solid var(--line); }
+ul.rows > li:first-child { border-top: 0; }
+.main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.main a.t { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.main a.t:hover { color: var(--accent); text-decoration: underline; }
+.main .t { font-weight: 600; overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.meta a { color: var(--accent); }
+.about { font-size: 13px; color: var(--muted); max-width: 65ch; }
+.side { flex: none; text-align: right; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.price { font: 700 17px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pill { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: var(--accent-soft); color: var(--accent); }
+.pill.good { background: var(--good-bg); color: var(--good); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.empty { padding: 28px 14px; color: var(--muted); text-align: center; }
+footer { color: var(--muted); font-size: 13px; max-width: 65ch; }
+@media (max-width: 520px) {
+  ul.rows > li { flex-direction: column; gap: 6px; }
+  .side { flex-direction: row; align-items: center; text-align: left; gap: 10px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Bot collection</h1>
+    <span class="stamp" id="stamp">Loading…</span>
+  </header>
+
+  <nav aria-label="Collections">
+    <a href="#phones" data-view="phones">Phones<span class="n" id="n-phones">0</span></a>
+    <a href="#jobs" data-view="jobs">Jobs<span class="n" id="n-jobs">0</span></a>
+    <a href="#companies" data-view="companies">Companies<span class="n" id="n-companies">0</span></a>
+  </nav>
+
+  <div class="summary" id="summary" hidden></div>
+
+  <div class="tools">
+    <input type="search" id="search" placeholder="Search" aria-label="Search this list">
+    <select id="filter" aria-label="Filter"></select>
+    <select id="sort" aria-label="Sort"></select>
+  </div>
+
+  <div class="count" id="count"></div>
+  <ul class="rows" id="rows"></ul>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const state = { view: "phones", q: "", filter: { phones: "", jobs: "", companies: "" }, sort: { phones: "price-asc", jobs: "newest", companies: "name" }, model: "" };
+let data = { phones: [], jobs: [], companies: [], generated: "" };
+
+// Listing text comes from other people's adverts: always insert it as text, never as HTML.
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (v !== null && v !== undefined) node.setAttribute(k, v);
+  }
+  for (const c of children) if (c !== null && c !== undefined && c !== "") node.append(c);
+  return node;
+}
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : null;
+const link = (text, url, cls) => safeUrl(url) ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: cls }, text) : el("span", { class: cls }, text);
+const rupees = n => "Rs " + Number(n).toLocaleString("en-IN");
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+
+function verdictClass(v) {
+  if (/^looks good/i.test(v)) return "good";
+  if (/^high risk/i.test(v)) return "bad";
+  if (/^(caution|fault)/i.test(v)) return "warn";
+  return "";
+}
+
+const VIEWS = {
+  phones: {
+    filters: [["", "Any verdict"], ["good", "Looks good"], ["ok", "Looks OK"], ["caution", "Caution"], ["fault", "Fault disclosed"], ["risk", "High risk"]],
+    sorts: [["price-asc", "Cheapest first"], ["price-desc", "Dearest first"], ["title", "Title A to Z"]],
+    text: p => [p.title, p.model, p.seller, p.location, p.storage, p.condition, p.defect, p.verdict].join(" "),
+    match(p, f) {
+      if (state.model && p.model !== state.model) return false;
+      const v = p.verdict.toLowerCase();
+      return !f || (f === "good" && v.startsWith("looks good")) || (f === "ok" && v === "looks ok") ||
+        (f === "caution" && v.startsWith("caution")) || (f === "fault" && v.startsWith("fault")) || (f === "risk" && v.startsWith("high risk"));
+    },
+    order: { "price-asc": (a, b) => a.price - b.price, "price-desc": (a, b) => b.price - a.price, title: (a, b) => a.title.localeCompare(b.title) },
+    row(p) {
+      const bits = [p.model, p.storage, p.condition, p.location, p.seller, p.posted].filter(Boolean).join(" · ");
+      return el("li", {},
+        el("div", { class: "main" }, link(p.title, p.url, "t"), el("div", { class: "meta" }, bits),
+          p.defect ? el("div", { class: "meta" }, "Seller mentions: " + p.defect) : null),
+        el("div", { class: "side" }, el("span", { class: "price" }, rupees(p.price)),
+          p.verdict ? el("span", { class: "pill " + verdictClass(p.verdict) }, p.verdict.split(":")[0]) : null));
+    },
+    foot: "Phone listings come from Hamrobazar. The verdict is a rough hint from the advert's wording, photo count and price. It is not a check of the phone itself."
+  },
+  jobs: {
+    filters: [["", "Any source"]],
+    sorts: [["newest", "Newest first"], ["title", "Title A to Z"], ["company", "Company A to Z"]],
+    text: j => [j.title, j.company, j.location, j.source].join(" "),
+    match: (j, f) => !f || j.source === f,
+    order: { newest: (a, b) => String(b.posted).localeCompare(String(a.posted)), title: (a, b) => a.title.localeCompare(b.title), company: (a, b) => a.company.localeCompare(b.company) },
+    row(j) {
+      return el("li", {},
+        el("div", { class: "main" }, link(j.title, j.url, "t"), el("div", { class: "meta" }, [j.company, j.location].filter(Boolean).join(" · "))),
+        el("div", { class: "side" }, el("span", { class: "pill" }, j.source), j.posted ? el("span", { class: "meta" }, String(j.posted).slice(0, 10)) : null));
+    },
+    foot: "Jobs match your keywords, are in the Kathmandu Valley or open to remote work from Nepal, were posted in the last 14 days, and had a working link when this page was made."
+  },
+  companies: {
+    filters: [["", "Any status"], ["has email", "Has a contact email"], ["no email found", "No email found"], ["website not confirmed", "Website not confirmed"]],
+    sorts: [["name", "Name A to Z"], ["status", "By status"]],
+    text: c => [c.company, c.email, c.website, c.about, c.notes].join(" "),
+    match: (c, f) => !f || c.status === f,
+    order: { name: (a, b) => a.company.localeCompare(b.company), status: (a, b) => a.status.localeCompare(b.status) || a.company.localeCompare(b.company) },
+    row(c) {
+      const meta = el("div", { class: "meta" });
+      if (c.email) meta.append(c.email);
+      if (c.email && c.website) meta.append(" · ");
+      if (safeUrl(c.website)) meta.append(link(c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), c.website));
+      return el("li", {},
+        el("div", { class: "main" }, el("span", { class: "t" }, c.company), meta,
+          c.about ? el("div", { class: "about" }, c.about) : null, c.notes ? el("div", { class: "meta" }, c.notes) : null),
+        el("div", { class: "side" }, el("span", { class: "pill " + (c.status === "has email" ? "good" : "warn") }, c.status)));
+    },
+    foot: "Companies are IT employers advertising on merojob plus a list of well-known Kathmandu IT firms. Emails were read from each company's own website. Whether a company has been emailed is kept on the phone that runs the bot and is not shown here."
+  }
+};
+
+function fill(select, options, value) {
+  select.replaceChildren(...options.map(([v, label]) => el("option", { value: v }, label)));
+  select.value = value;
+}
+
+function renderSummary() {
+  const box = $("summary");
+  if (state.view !== "phones") { box.hidden = true; return; }
+  const models = [...new Set(data.phones.map(p => p.model))];
+  box.replaceChildren(...models.map(m => {
+    const prices = data.phones.filter(p => p.model === m).map(p => p.price);
+    const tile = el("button", { class: "tile", type: "button", "aria-pressed": String(state.model === m) },
+      el("b", {}, m), el("span", { class: "big" }, rupees(Math.min(...prices))),
+      el("small", {}, `lowest of ${prices.length} · typical ${rupees(median(prices))}`));
+    tile.addEventListener("click", () => { state.model = state.model === m ? "" : m; render(); });
+    return tile;
+  }));
+  box.hidden = models.length === 0;
+}
+
+function render() {
+  const view = VIEWS[state.view], all = data[state.view];
+  document.querySelectorAll("nav a").forEach(a => a.dataset.view === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all.filter(x => view.match(x, state.filter[state.view]))
+    .filter(x => { const t = view.text(x).toLowerCase(); return words.every(w => t.includes(w)); })
+    .sort(view.order[state.sort[state.view]]);
+  renderSummary();
+  $("count").textContent = shown.length === all.length ? `${all.length} in total` : `${shown.length} of ${all.length} shown`;
+  $("rows").replaceChildren(...(shown.length ? shown.map(view.row) : [el("li", { class: "empty" }, all.length ? "Nothing matches. Clear the search or filter." : "Nothing collected yet.")]));
+  $("foot").textContent = view.foot;
+}
+
+function show(name) {
+  state.view = VIEWS[name] ? name : "phones";
+  const view = VIEWS[state.view];
+  let filters = view.filters;
+  if (state.view === "jobs") filters = [["", "Any source"], ...[...new Set(data.jobs.map(j => j.source))].sort().map(s => [s, s])];
+  fill($("filter"), filters, state.filter[state.view]);
+  fill($("sort"), view.sorts, state.sort[state.view]);
+  $("search").placeholder = "Search " + state.view;
+  render();
+}
+
+$("search").addEventListener("input", e => { state.q = e.target.value; render(); });
+$("filter").addEventListener("change", e => { state.filter[state.view] = e.target.value; render(); });
+$("sort").addEventListener("change", e => { state.sort[state.view] = e.target.value; render(); });
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  data = d;
+  for (const k of ["phones", "jobs", "companies"]) $("n-" + k).textContent = d[k].length;
+  const when = new Date(d.generated);
+  $("stamp").textContent = "Snapshot taken " + (isNaN(when) ? d.generated : when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
+  show(location.hash.slice(1));
+}).catch(() => {
+  $("stamp").textContent = "";
+  $("rows").replaceChildren(el("li", { class: "empty" }, "The collection data could not be loaded. Reload the page; if it still fails, ask for the page to be republished."));
+});
+</script>
+</body>
+</html>
